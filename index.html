@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NisoBoy Tech Assistant</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --bg: #f8f9fa;
+            --text: #333;
+            --white: #ffffff;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; 
+        }
+        .container { max-width: 500px; margin: auto; }
+        .card { 
+            background: var(--white); padding: 25px; border-radius: 15px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+        }
+        h2 { margin-top: 0; color: var(--primary); font-size: 1.4rem; }
+        p { line-height: 1.5; margin-bottom: 20px; }
+        
+        input { 
+            width: 100%; padding: 15px; box-sizing: border-box; font-size: 18px;
+            border: 2px solid #ddd; border-radius: 8px; margin-bottom: 15px;
+        }
+        
+        button {
+            width: 100%; padding: 16px; margin-bottom: 12px; font-size: 17px;
+            font-weight: 600; cursor: pointer; border: none; border-radius: 8px;
+            transition: transform 0.1s, background 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: #6c757d; color: white; margin-top: 10px; }
+        .btn-outline { background: #e9ecef; color: #333; border: 1px solid #ddd; }
+        button:active { transform: scale(0.98); }
+
+        .command-box { 
+            background: #282c34; color: #abb2bf; padding: 15px; 
+            border-radius: 8px; font-family: 'Courier New', monospace; 
+            font-size: 14px; position: relative; margin: 15px 0;
+            white-space: pre-wrap; word-break: break-all;
+        }
+        .highlight { color: #61afef; font-weight: bold; }
+        .success { color: #98c379; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setup-screen" class="card">
+        <h2>הגדרת כתובות IP</h2>
+        <p>מטעמי ביטחון מידע, הזן רק את שני המספרים האחרונים (לדוגמה: 66.3):</p>
+        <input type="text" id="ipInput" placeholder="XX.X" inputmode="decimal">
+        <button class="btn-primary" onclick="initIP()">המשך לתפריט</button>
+    </div>
+
+    <div id="main-app" class="card" style="display: none;">
+        <div id="content-area"></div>
+        <div id="navigation-controls">
+            <button class="btn-secondary" onclick="goBack()">חזרה</button>
+            <button class="btn-outline" onclick="location.reload()">איפוס הכל</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let serverIP = "", sensorIP = "", modemIP = "";
+    let historyStack = [];
+
+    // --- IP Logic ---
+    function initIP() {
+        const val = document.getElementById('ipInput').value.trim();
+        const parts = val.split('.');
+        if (parts.length !== 2) {
+            alert("פורמט לא תקין! יש להזין משהו כמו 44.3");
+            return;
+        }
+        
+        const third = parseInt(parts[0]);
+        const fourth = parseInt(parts[1]);
+        
+        serverIP = `${third}.${fourth}`;
+        sensorIP = `${third}.2`;
+        modemIP = `${third}.1`;
+
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('main-app').style.display = 'block';
+        renderStep('main_menu');
+    }
+
+    // --- The Decision Tree ---
+    const steps = {
+        main_menu: {
+            question: "איך אפשר לעזור?",
+            options: [
+                { text: "בעיית שדרוג / גרסה", next: "upgrade_fail" },
+                { text: "מדריך שדרוג ידני", next: "manual_guide" }
+            ]
+        },
+        manual_guide: {
+            question: "מדריך שדרוג ידני",
+            type: "info",
+            content: () => `
+                1. וודא שהקובץ בתיקיית Documents.<br>
+                2. פתח טרמינל והרצ:<br>
+                <div class="command-box">
+cd Documents
+mkdir eclipse-6.5.1.0-7
+mv eclipse-6.5.1.0-7.tar.gz eclipse-6.5.1.0-7
+cd eclipse-6.5.1.0-7
+tar -xzvf eclipse-6.5.1.0-7.tar.gz
+cvxctl --update-server
+cvxctl --update-sensor ${sensorIP}</div>`,
+            options: []
+        },
+        upgrade_fail: {
+            question: "בוא נבין מה השתבש. איך אנחנו משדרגים?",
+            options: [
+                { text: "ידנית דרך טרמינל", next: "terminal_start" },
+                { text: "דרך האפליקציה", next: "app_start" }
+            ]
+        },
+        terminal_start: {
+            question: "לפני הפעלת השדרוג, ביצעת חילוץ לקובץ?",
+            options: [
+                { text: "לא", next: "extract_guide" },
+                { text: "כן", next: "fail_location" }
+            ]
+        },
+        extract_guide: {
+            question: "ביצוע חילוץ ושדרוג",
+            type: "info",
+            content: () => `
+                <div class="command-box">
+cd Documents
+mkdir eclipse-6.5.1.0-7
+mv eclipse-6.5.1.0-7.tar.gz eclipse-6.5.1.0-7
+cd eclipse-6.5.1.0-7
+tar -xzvf eclipse-6.5.1.0-7.tar.gz
+cvxctl --update-server
+cvxctl --update-sensor ${sensorIP}</div>`,
+            options: [{ text: "סיימתי, חזרה לתפריט", next: "main_menu" }]
+        },
+        fail_location: {
+            question: "באיזה שלב השדרוג נכשל?",
+            options: [
+                { text: "בסרבר (Server)", next: "server_fail" },
+                { text: "בסנסור (Sensor)", next: "sensor_fail_check" }
+            ]
+        },
+        sensor_fail_check: {
+            question: "בדוק זיכרון בטרמינל עם <span class='highlight'>df -h</span>.<br>האם הניצול מעל 75%?",
+            options: [
+                { text: "כן, הזיכרון מלא", next: "clean_memory" },
+                { text: "לא, יש מקום", next: "antenna_type" }
+            ]
+        },
+        clean_memory: {
+            question: "ניקוי זיכרון",
+            type: "info",
+            content: () => `הרץ את הפקודות הבאות לניקוי:<br>
+                <div class="command-box">
+chmod +x clean.sh
+./clean.sh</div>`,
+            options: [{ text: "המשך לבחירת אנטנה", next: "antenna_type" }]
+        },
+        antenna_type: {
+            question: "מדובר באנטנת סמארט או דואל?",
+            options: [
+                { text: "סמארט (Smart)", next: "cmd_smart" },
+                { text: "דואל (Dual)", next: "cmd_dual" }
+            ]
+        },
+        cmd_smart: {
+            question: "פקודת שדרוג סמארט",
+            type: "info",
+            content: () => `<div class="command-box">cvxctl --update-smart-sensor ${sensorIP}</div>`,
+            options: [{ text: "סיום", next: "main_menu" }]
+        },
+        cmd_dual: {
+            question: "פקודת שדרוג דואל",
+            type: "info",
+            content: () => `<div class="command-box">cvxctl --update-sensor ${sensorIP}</div>`,
+            options: [{ text: "סיום", next: "main_menu" }]
+        },
+        server_fail: {
+            question: "וודא פקודה: <span class='highlight'>cvxctl --update-server</span>.<br>האם הזיכרון מלא?",
+            options: [
+                { text: "כן", next: "server_purge_only" },
+                { text: "לא, יש מקום", next: "server_reinstall" }
+            ]
+        },
+        server_purge_only: {
+            question: "נסה לבצע מחיקת סרבר מתוך תיקיית הגרסה ולאחר מכן התקנה מחדש.",
+            options: [{ text: "חזרה להתחלה", next: "main_menu" }]
+        },
+        server_reinstall: {
+            question: "ביצוע התקנה מחדש",
+            type: "info",
+            content: () => `<div class="command-box">cvxctl --purge-server\ncvxctl --install-server</div>`,
+            options: [{ text: "סיום", next: "main_menu" }]
+        },
+        app_start: {
+            question: "לפני השדרוג באפליקציה, ביצעת חילוץ לקובץ?",
+            options: [
+                { text: "לא", next: "app_extract_fix" },
+                { text: "כן", next: "app_fail_step" }
+            ]
+        },
+        app_extract_fix: {
+            question: "חילוץ לפני אפליקציה",
+            type: "info",
+            content: () => `הכנס לטרמינל ובצע חילוץ, לאחר מכן המשך באפליקציה:<br>
+                <div class="command-box">cd Documents\ncvxctl --update-server\ncvxctl --update-sensor ${sensorIP}</div>`,
+            options: [{ text: "המשך", next: "main_menu" }]
+        },
+        app_fail_step: {
+            question: "איפה זה נכשל באפליקציה?",
+            options: [
+                { text: "סנסור (Sensor)", next: "antenna_type" },
+                { text: "אחר/לא ידוע", next: "main_menu" }
+            ]
+        }
+    };
+
+    // --- Navigation Engine ---
+    function renderStep(stepId) {
+        const step = steps[stepId];
+        const container = document.getElementById('content-area');
+        
+        let html = `<h2>${step.question}</h2>`;
+        
+        if (step.type === "info") {
+            html += `<p>${step.content()}</p>`;
+        }
+
+        step.options.forEach(opt => {
+            html += `<button class="btn-primary" onclick="navigateTo('${opt.next}')">${opt.text}</button>`;
+        });
+
+        container.innerHTML = html;
+        
+        // Hide/Show Back button
+        document.getElementById('navigation-controls').style.display = (stepId === 'main_menu') ? 'none' : 'block';
+    }
+
+    function navigateTo(nextStep) {
+        historyStack.push(Object.keys(steps).find(key => steps[key] === steps[historyStack[historyStack.length-1]]) || 'main_menu');
+        // Simple hack for history tracking:
+        const currentId = document.querySelector('h2').innerText; 
+        // Better: store the actual ID
+        const activeId = Object.keys(steps).find(id => steps[id].question === steps[Object.keys(steps).find(k => steps[k].question === currentId)]?.question);
+        
+        // Correct history tracking
+        if(historyStack.length === 0 || historyStack[historyStack.length-1] !== activeId) {
+            // Find current key
+            let currentKey = "";
+            for (let key in steps) {
+                if (steps[key].question === document.querySelector('h2').innerHTML) {
+                    currentKey = key;
+                    break;
+                }
+            }
+            if(currentKey) historyStack.push(currentKey);
+        }
+
+        renderStep(nextStep);
+    }
+
+    function goBack() {
+        if (historyStack.length > 0) {
+            const prev = historyStack.pop();
+            renderStep(prev);
+        } else {
+            renderStep('main_menu');
+        }
+    }
+</script>
+
+</body>
+</html>
